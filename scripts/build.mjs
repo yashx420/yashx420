@@ -39,7 +39,10 @@ const FEATURED = [
 
 // ---------------------------------------------------------------- text as outlines
 const loadFont = (n) => JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'glyphs', `${n}.json`), 'utf8'));
-const FONTS = { D: loadFont('display'), M: loadFont('mono'), B: loadFont('mono-bold'), S: loadFont('sans'), T: loadFont('sans-semi'), F: loadFont('serif'), I: loadFont('serif-it') };
+const FONTS = { D: loadFont('display'), M: loadFont('mono'), B: loadFont('mono-bold'), S: loadFont('sans'), T: loadFont('sans-semi'), F: loadFont('serif'), I: loadFont('serif-it'),
+  // CloneCount's own faces, for its feature card: signboard, bill typewriter, Anek in four cuts, dot-matrix, and two shaped words
+  cs: loadFont('cc-sign'), ct: loadFont('cc-type'), cT: loadFont('cc-type-bold'), cu: loadFont('cc-ui'), cU: loadFont('cc-ui-bold'),
+  cw: loadFont('cc-ui-wide'), cn: loadFont('cc-ui-cond'), cd: loadFont('cc-dot'), ck: loadFont('cc-kannada'), ch: loadFont('cc-hindi') };
 const n2 = (v) => +(+v).toFixed(2);
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const SPARK = 'M0 -1C.08 -.22 .22 -.08 1 0C.22 .08 .08 .22 0 1C-.08 .22 -.22 .08 -1 0C-.22 -.08 -.08 -.22 0 -1Z';
@@ -60,6 +63,7 @@ class Svg {
   // Pen position after each character, in px (index 0 = start). Includes kerning.
   stops(f, str, size, ls = 0) {
     const F = FONTS[f], s = size / F.upm, out = [0];
+    if (F.phrases && F.phrases[str]) return [0, F.phrases[str].w * s]; // a pre-shaped word (see make_atlas.py)
     let pen = 0, prev = null;
     for (const ch of str) {
       const g = F.glyphs[ch] || F.glyphs['?'];
@@ -75,6 +79,12 @@ class Svg {
     const F = FONTS[f], s = size / F.upm, sc = +s.toFixed(6);
     const w = this.measure(f, str, size, ls);
     const x0 = anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w : x;
+    const P = F.phrases && F.phrases[str];
+    if (P) {
+      const id = `${f}w${Object.keys(F.phrases).indexOf(str)}`; // 'w' is not a hex digit, so this can't clash with a glyph id
+      this.glyphs.set(id, P.d);
+      return `<use xlink:href="#${id}" transform="matrix(${sc} 0 0 ${-sc} ${n2(x0)} ${n2(y)})"/>`;
+    }
     let pen = 0, prev = null;
     const out = [];
     for (const ch of str) {
@@ -841,6 +851,205 @@ function aureaFeature() {
   return s;
 }
 
+// ---------------------------------------------------------------- CloneCount feature (top of "things i've built")
+// CloneCount in its own clothes: the cutting mat, the photocopy shop's signboard and a bill feeding out of the printer,
+// set in the site's typefaces. Like the site's specimen bill, the customer is made up and the counts are real
+// (GitHub repo-name counts from December 2026).
+const CC = {
+  mat: '#1C6A4D', onMatDim: '#BCD8C9', paper: '#F7F8F3', ink: '#17191C', ink2: '#474B51', ink3: '#777B82', rule: '#C4C8BE',
+  sign: '#F7C600', red: '#D1261C', blue: '#1B3E9B', signInk: '#16130A', violet: '#5A39C6', stampRed: '#C5241B', green: '#157A3C',
+};
+const CC_BILL = [
+  { name: 'LearnSphere-LMS', what: 'StudyNotion, renamed', qty: 3919, tag: 'TRUE COPY', ink: CC.violet },
+  { name: 'todo-app', what: 'starter project', qty: 416903, tag: 'DUPLICATE', ink: CC.stampRed },
+  { name: 'Library-Management-System', what: 'final-year staple', qty: 96586, tag: 'DUPLICATE', ink: CC.stampRed },
+  { name: 'bus-bunching-blr', what: 'matches nothing on file', qty: null, tag: 'NO MATCH', ink: CC.green },
+];
+
+function clonecountFeature() {
+  const W = 1200, H = 620, K = CC, inr = (n) => n.toLocaleString('en-IN');
+  const s = new Svg(W, H, 'CloneCount: get your GitHub photocopied. Paste a GitHub username and a photocopy-shop bill says how many times each of its projects already exists on GitHub. Open source, built by yash.');
+  // timeline (s): the bill feeds out, each line gets its tag while the total runs up, then the big stamp lands (and lands again every 7s)
+  const FEED0 = 0.35, FEED = 1.1, TAG0 = 1.5, TAGD = 0.2, SLAM = TAG0 + CC_BILL.length * TAGD + 0.3;
+  s.css.push(COMMON_CSS, `
+.feed{animation:ccfeed ${FEED}s cubic-bezier(.2,.75,.2,1) ${FEED0}s backwards}@keyframes ccfeed{from{transform:translateY(-450px)}}
+.thump{transform-box:fill-box;transform-origin:center;animation:ccthump .34s cubic-bezier(.3,1.7,.55,1) backwards}@keyframes ccthump{from{transform:scale(1.9);opacity:0}}
+.slam{transform-box:fill-box;transform-origin:center;animation:ccslam 7s cubic-bezier(.3,1.35,.5,1) ${n2(SLAM)}s infinite backwards}
+@keyframes ccslam{0%{transform:scale(1.55) rotate(5deg);opacity:0}4%{transform:scale(.97) rotate(0deg);opacity:1}6%,90%{transform:scale(1) rotate(0deg);opacity:1}96%,100%{transform:scale(1.2) rotate(-3deg);opacity:0}}
+.jolt{animation:ccjolt 7s linear ${n2(SLAM)}s infinite}@keyframes ccjolt{0%,3.4%{transform:translate(0,0)}4.3%{transform:translate(0,3px)}6.5%,100%{transform:translate(0,0)}}
+.flash{animation:ccflash .5s steps(2,start) infinite}@keyframes ccflash{50%{opacity:.2}}
+.led{transform-box:fill-box;transform-origin:center;animation:ccping 2.2s ease-out infinite}@keyframes ccping{0%{transform:scale(1);opacity:.7}100%{transform:scale(3.2);opacity:0}}`);
+  s.defs.push(
+    `<clipPath id="kc"><rect width="${W}" height="${H}" rx="28"/></clipPath>`,
+    // cutting mat: fine lines every 20px, heavier every 100px, angle guides in the corner
+    `<pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse"><g fill="#fff" fill-opacity=".11">${[20, 40, 60, 80].map((v) => `<rect x="${v}" width="1" height="100"/><rect y="${v}" width="100" height="1"/>`).join('')}</g><g fill="#fff" fill-opacity=".2"><rect width="1.5" height="100"/><rect width="100" height="1.5"/></g></pattern>`,
+    `<linearGradient id="gfade" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="560" y2="560"><stop offset=".15" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`,
+    `<mask id="guides"><rect width="760" height="760" fill="url(#gfade)"/></mask>`,
+    `<filter id="psh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="12" stdDeviation="10" flood-color="#000" flood-opacity=".32"/></filter>`,
+    // the site's rubber-stamp ink: roughened edges, worn patches
+    `<filter id="ink" x="-5%" y="-10%" width="110%" height="120%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4" result="grain"/><feDisplacementMap in="SourceGraphic" in2="grain" scale="1.8" xChannelSelector="R" yChannelSelector="G" result="rough"/><feTurbulence type="fractalNoise" baseFrequency="0.03 0.05" numOctaves="3" seed="11" result="blotch"/><feColorMatrix in="blotch" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3.3 2.65" result="wear"/><feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -5 4.1" result="pin"/><feComposite in="wear" in2="pin" operator="in" result="mask"/><feComposite in="rough" in2="mask" operator="in"/></filter>`,
+    `<radialGradient id="pin" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#FF8D7C"/><stop offset=".55" stop-color="${K.red}"/><stop offset="1" stop-color="#7D130C"/></radialGradient>`,
+    `<radialGradient id="bolt" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".4"/><stop offset=".62" stop-color="#5A4A00"/></radialGradient>`,
+    `<linearGradient id="billshade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".06"/><stop offset=".08" stop-color="#000" stop-opacity="0"/><stop offset=".9" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".04"/></linearGradient>`,
+  );
+  s.add(`<g clip-path="url(#kc)"><rect width="${W}" height="${H}" fill="${K.mat}"/><rect width="${W}" height="${H}" fill="url(#grid)"/>`,
+    `<g mask="url(#guides)" fill="none" stroke="#fff"><path d="M0 0L760 760" stroke-width="2" stroke-opacity=".2"/><path d="M0 0L760 439" stroke-width="1.5" stroke-opacity=".11"/><path d="M0 0L439 760" stroke-width="1.5" stroke-opacity=".11"/></g>`);
+  for (let k = 1; k < 12; k++) s.add(s.text('cU', String(k), k * 100 + 5, 17, 11, { fill: '#fff', opacity: 0.38 }));
+
+  // ---- the printer slot and the bill
+  const SX = 60, SW = 484, SY = 74;
+  const BX = 84, BW = 436, BB = 602, ZZ = 9, LX = BX + 22, RX = BX + BW - 22, CX = BX + BW / 2;
+  s.defs.push(`<clipPath id="slotclip"><rect x="0" y="${SY + 8}" width="${W / 2 + 40}" height="${H}"/></clipPath>`);
+  const teeth = Math.round(BW / (2 * ZZ)), tw = BW / teeth;
+  let zig = '';
+  for (let i = 0; i < teeth; i++) zig += `L${n2(BX + BW - (i + 0.5) * tw)} ${BB}L${n2(BX + BW - (i + 1) * tw)} ${BB - ZZ}`;
+  const paper = `M${BX} ${SY}H${BX + BW}V${BB - ZZ}${zig}Z`;
+  const dash = (y) => `<line x1="${LX}" y1="${y}" x2="${RX}" y2="${y}" stroke="${K.ink2}" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+  let bill = `<path d="${paper}" fill="${K.paper}" filter="url(#psh)"/><path d="${paper}" fill="url(#billshade)"/>`
+    + s.text('cT', 'CLONECOUNT', CX + 2.4, 126, 24, { fill: K.ink, anchor: 'middle', ls: 4.8 })
+    + s.text('ct', 'PHOTOCOPY & PROJECT REPORTS', CX + 0.4, 148, 13, { fill: K.ink, anchor: 'middle', ls: 0.8 })
+    + s.text('ct', 'Shop No. 404, Opp. College Gate', CX, 166, 13, { fill: K.ink, anchor: 'middle' })
+    + dash(180)
+    + s.text('ct', 'BILL No. 240259', LX, 200, 13.5, { fill: K.ink })
+    + s.text('ct', 'SPECIMEN', RX, 200, 13.5, { fill: K.ink, anchor: 'end' })
+    + s.text('ct', 'CUSTOMER ', LX, 220, 14, { fill: K.ink })
+    + s.text('cT', '@specimen_student', LX + s.measure('ct', 'CUSTOMER ', 14), 220, 14, { fill: K.ink })
+    + dash(232);
+  const counted = CC_BILL.length, seen = CC_BILL.filter((it) => it.qty).length, copies = CC_BILL.filter((it) => it.ink === K.violet).length;
+  const total = CC_BILL.reduce((a, it) => a + (it.qty || 0), 0);
+  bill += s.text('cU', `${seen} of ${counted} projects have been built before,`, LX, 258, 16.5, { fill: K.ink })
+    + s.text('cU', `${inr(total)} times between them.`, LX, 280, 16.5, { fill: K.ink })
+    + s.text('cT', 'PARTICULARS', LX, 306, 11.5, { fill: K.ink2, ls: 1.2 })
+    + s.text('cT', 'COPIES', RX + 1.2, 306, 11.5, { fill: K.ink2, anchor: 'end', ls: 1.2 })
+    + `<rect x="${LX}" y="312" width="${RX - LX}" height="1.5" fill="${K.ink}"/>`;
+  const IY = 313, IH = 40, plus = s.measure('ct', '+ ', 15);
+  let running = 0;
+  const frames = [[0, '0']];
+  CC_BILL.forEach((it, k) => {
+    const y = IY + k * IH, at = TAG0 + k * TAGD;
+    bill += s.text('ct', '+ ', LX, y + 19, 15, { fill: K.ink3 })
+      + s.text('cT', it.name, LX + plus, y + 19, 15, { fill: K.ink })
+      + s.text('cT', it.qty ? inr(it.qty) : '—', RX, y + 19, 15, { fill: K.ink, anchor: 'end' })
+      + s.text('ct', it.what, LX + plus, y + 35, 12.5, { fill: K.ink2 });
+    const tw2 = s.measure('cn', it.tag, 10.5, 1) + 11;
+    bill += `<g class="thump" style="animation-delay:${n2(at)}s"><rect x="${n2(RX - tw2)}" y="${y + 24}" width="${n2(tw2)}" height="15" rx="3" fill="none" stroke="${it.ink}" stroke-width="1.5"/>`
+      + s.text('cn', it.tag, RX - tw2 / 2 + 0.5, y + 35.5, 10.5, { fill: it.ink, anchor: 'middle', ls: 1 }) + `</g>`;
+    if (k < CC_BILL.length - 1) bill += `<line x1="${LX}" y1="${y + IH}" x2="${RX}" y2="${y + IH}" stroke="${K.rule}" stroke-dasharray="3 3"/>`;
+    if (it.qty) { running += it.qty; frames.push([at, inr(running)]); }
+  });
+  // the total runs up as each line is stamped (SMIL; the resting state is the final number)
+  const TY = IY + CC_BILL.length * IH + 8;
+  bill += dash(TY) + s.text('cT', 'COPIES IN CIRCULATION', RX + 1.5, TY + 24, 12, { fill: K.ink, anchor: 'end', ls: 1.5 })
+    + s.text('ct', 'E. & O.E.', RX + 1.2, TY + 100, 12, { fill: K.ink3, anchor: 'end', ls: 1.2 });
+  frames.forEach(([at, v], k) => {
+    const next = frames[k + 1];
+    const num = s.text('cd', v, RX, TY + 68, 38, { fill: K.ink, anchor: 'end' });
+    bill += next
+      ? `<g opacity="0"><set attributeName="opacity" to="1" begin="${n2(at)}s" dur="${n2(next[0] - at)}s"/>${num}</g>`
+      : `<g><set attributeName="opacity" to="0" dur="${n2(at)}s"/>${num}</g>`;
+  });
+  // the big stamp, as the site prints it under a bill
+  const lines = [`${seen} OF ${counted}`, 'SEEN BEFORE'], sub = `${copies} CERTIFIED TRUE ${copies === 1 ? 'COPY' : 'COPIES'}`;
+  const sw = 291, sh = 116;
+  let st = `<rect x="4" y="4" width="${sw - 8}" height="${sh - 8}" rx="9" fill="none" stroke="${K.violet}" stroke-width="5"/>`
+    + `<rect x="12" y="12" width="${sw - 24}" height="${sh - 24}" rx="4" fill="none" stroke="${K.violet}" stroke-width="1.6"/>`;
+  lines.forEach((l, i) => {
+    const target = Math.min(sw - 40, l.length * 19.5), ls = (target - s.measure('cn', l, 31)) / l.length;
+    st += s.text('cn', l, sw / 2 + ls / 2, 24 + (i + 1) * 34 - 8, 31, { fill: K.violet, anchor: 'middle', ls });
+  });
+  st += s.text('cn', sub, sw / 2 + 0.6, sh - 14, 13.5, { fill: K.violet, anchor: 'middle', ls: 1.2 });
+  // in the free corner beside the total, where the site prints it too
+  bill += `<g transform="translate(${LX + 104} ${TY + 54}) rotate(-7) scale(.68)"><g class="slam" style="mix-blend-mode:multiply"><g filter="url(#ink)" transform="translate(${-sw / 2} ${-sh / 2})">${st}</g></g></g>`;
+  s.add(`<g clip-path="url(#slotclip)"><g class="feed"><g class="jolt">${bill}</g></g></g>`);
+  // slot on top of the paper, with a status light that says PRINTING, then READY
+  s.add(s.text('cU', 'BILLS PRINT HERE', SX + 4, SY - 11, 11, { fill: K.onMatDim, ls: 1.8 }),
+    `<rect x="${SX}" y="${SY}" width="${SW}" height="16" rx="8" fill="#0B0D0C"/><rect x="${SX + 10}" y="${SY + 7}" width="${SW - 20}" height="2" rx="1" fill="#2C3A34"/>`,
+    `<g><set attributeName="opacity" to="0" dur="${n2(FEED0 + FEED)}s"/><circle class="led" cx="${SX + SW - 70}" cy="${SY - 15}" r="4" fill="#4BE08A"/><circle cx="${SX + SW - 70}" cy="${SY - 15}" r="4" fill="#4BE08A"/>`
+    + s.text('cU', 'READY', SX + SW - 60, SY - 11, 11, { fill: K.onMatDim, ls: 1.8 }) + `</g>`,
+    `<g opacity="0"><set attributeName="opacity" to="1" dur="${n2(FEED0 + FEED)}s"/><circle class="flash" cx="${SX + SW - 92}" cy="${SY - 15}" r="4" fill="#FFB13B"/>`
+    + s.text('cU', 'PRINTING', SX + SW - 82, SY - 11, 11, { fill: K.onMatDim, ls: 1.8 }) + `</g>`);
+
+  // ---- the signboard
+  const GX = 620, GW = 540, GY = 40, GH = 206, YH = 170, mx = GX + GW / 2;
+  s.defs.push(`<clipPath id="board"><rect x="${GX}" y="${GY}" width="${GW}" height="${GH}" rx="9"/></clipPath>`);
+  s.add(`<rect x="${GX}" y="${GY + 6}" width="${GW}" height="${GH}" rx="9" fill="#000" opacity=".5" filter="url(#psh)"/>`,
+    `<rect x="${GX}" y="${GY + 4}" width="${GW}" height="${GH}" rx="9" fill="#8D6F00"/>`,
+    `<g clip-path="url(#board)"><rect x="${GX}" y="${GY}" width="${GW}" height="${GH}" fill="${K.sign}"/>`,
+    `<rect x="${GX + 6}" y="${GY + 6}" width="${GW - 12}" height="${YH}" rx="4" fill="none" stroke="${K.signInk}" stroke-width="2"/>`,
+    `<rect x="${GX}" y="${GY + YH}" width="${GW}" height="${GH - YH}" fill="${K.red}"/><rect x="${GX}" y="${GY + YH}" width="${GW}" height="3" fill="${K.signInk}"/></g>`,
+    `<rect x="${GX}" y="${GY}" width="${GW}" height="${GH}" rx="9" fill="none" stroke="${K.signInk}" stroke-width="3"/>`,
+    `<circle cx="${GX + 17}" cy="${GY + 17}" r="4.5" fill="url(#bolt)"/><circle cx="${GX + GW - 17}" cy="${GY + 17}" r="4.5" fill="url(#bolt)"/>`);
+  // "copy" in Kannada, English and Hindi
+  const SY2 = GY + 44, kn = s.measure('ck', 'ನಕಲು', 23), cp = s.measure('cw', 'COPY', 21, 2.9) - 2.9, hi = s.measure('ch', 'नकल', 23), gap = 13;
+  let sx = mx - (kn + cp + hi + 4 * gap + 10) / 2;
+  s.add(s.text('ck', 'ನಕಲು', sx, SY2, 23, { fill: K.blue }));
+  sx += kn + gap;
+  s.add(`<circle cx="${n2(sx + 2.5)}" cy="${SY2 - 8}" r="3.4" fill="${K.red}"/>`);
+  sx += 5 + gap;
+  s.add(s.text('cw', 'COPY', sx, SY2, 21, { fill: K.blue, ls: 2.9 }));
+  sx += cp + gap;
+  s.add(`<circle cx="${n2(sx + 2.5)}" cy="${SY2 - 8}" r="3.4" fill="${K.red}"/>`);
+  sx += 5 + gap;
+  s.add(s.text('ch', 'नकल', sx, SY2, 23, { fill: K.blue }));
+  // the name: red, a sliver of board, then a blue shadow
+  const MS = Math.min(96, (GW - 100) / s.measure('cs', 'CloneCount', 1)), MY = GY + 124;
+  const mark = s.run('cs', 'CloneCount', mx - MS * 0.03, MY, MS, { anchor: 'middle', ls: -0.005 * MS });
+  const off = (k) => `translate(${n2(k * MS)} ${n2(k * MS)})`;
+  s.add(`<g fill="${K.blue}"><g transform="${off(0.068)}">${mark}</g><g transform="${off(0.056)}">${mark}</g></g>`,
+    `<g fill="${K.sign}" transform="${off(0.026)}">${mark}</g>`, `<g fill="${K.red}">${mark}</g>`);
+  const tag = 'COPIES COUNTED WHILE YOU WAIT', tfs = 12.5, tls = tfs * 0.2, tW = s.measure('cw', tag, tfs, tls) - tls, ty = GY + 156;
+  s.add(s.text('cw', tag, mx - tW / 2, ty, tfs, { fill: K.signInk, ls: tls }),
+    `<rect x="${n2(mx - tW / 2 - 12 - 50)}" y="${n2(ty - 6)}" width="50" height="3" rx="1.5" fill="${K.signInk}"/>`,
+    `<rect x="${n2(mx + tW / 2 + 12)}" y="${n2(ty - 6)}" width="50" height="3" rx="1.5" fill="${K.signInk}"/>`);
+  // the strip of services; what doesn't fit goes, least relevant first (project reports stay: that's the joke)
+  let words = ['PHOTOCOPY', 'PRINTOUT', 'SPIRAL BINDING', 'PROJECT REPORTS', 'LAMINATION'];
+  const sfs = 12, sls = sfs * 0.17, DIA = 26, drop = ['LAMINATION', 'SPIRAL BINDING', 'PRINTOUT'];
+  const stripW = (ws) => ws.reduce((a, w) => a + s.measure('cw', w, sfs, sls) - sls, 0) + (ws.length - 1) * DIA;
+  while (stripW(words) > GW - 40 && drop.length) { const d = drop.shift(); words = words.filter((w) => w !== d); }
+  let wx = mx - stripW(words) / 2;
+  const wy = GY + YH + 24;
+  words.forEach((w, k) => {
+    s.add(s.text('cw', w, wx, wy, sfs, { fill: '#fff', ls: sls }));
+    wx += s.measure('cw', w, sfs, sls) - sls;
+    if (k < words.length - 1) s.add(`<rect x="${n2(wx + DIA / 2 - 3)}" y="${wy - 7.5}" width="6" height="6" fill="${K.sign}" transform="rotate(45 ${n2(wx + DIA / 2)} ${wy - 4.5})"/>`);
+    wx += DIA;
+  });
+  // the "₹0 per copy" roundel, stuck on the corner
+  s.add(`<g transform="translate(${GX + GW - 12} ${GY + 14}) rotate(-9)"><g class="float" style="animation-delay:-1.3s">`,
+    `<circle r="41" cy="5" fill="#000" opacity=".28"/><circle r="40" fill="${K.red}" stroke="${K.signInk}" stroke-width="3"/><circle r="33.5" fill="none" stroke="#fff" stroke-width="2"/>`,
+    s.text('cs', '₹0', 0, 7, 29, { fill: '#fff', anchor: 'middle' }),
+    s.text('cw', 'PER COPY', 0.6, 22, 7.5, { fill: '#fff', anchor: 'middle', ls: 1.2 }),
+    `</g></g>`);
+
+  // ---- the note, pinned to the mat
+  const NX = 628, NY = 278, NW = 528, NH = 246;
+  s.defs.push(`<pattern id="ruled" x="0" y="${NY + 14}" width="${NW}" height="32" patternUnits="userSpaceOnUse"><rect y="31" width="${NW}" height="1" fill="#CFE0EA"/></pattern>`);
+  s.add(`<g transform="rotate(.7 ${NX + NW / 2} ${NY + NH / 2})">`,
+    `<rect x="${NX}" y="${NY}" width="${NW}" height="${NH}" fill="${K.paper}" filter="url(#psh)"/><rect x="${NX}" y="${NY}" width="${NW}" height="${NH}" fill="url(#ruled)"/>`,
+    s.text('cs', 'Get your GitHub', NX + 26, NY + 56, 33, { fill: K.blue }),
+    s.text('cs', 'photocopied.', NX + 24, NY + 94, 33, { fill: K.blue }));
+  [['Name check', ' against 204 projects everyone builds'], ['File check', ' that catches a renamed StudyNotion'], ['A fix list', ' for every match, a stamp for the rest']].forEach(([b, r], k) => {
+    const y = NY + 135 + k * 32, x = NX + 26;
+    s.add(`<circle cx="${x + 10}" cy="${y - 5.5}" r="10.5" fill="none" stroke="${K.red}" stroke-width="2"/>`,
+      s.text('cT', String(k + 1), x + 10, y - 1, 12.5, { fill: K.red, anchor: 'middle' }),
+      s.text('cU', b, x + 32, y, 16.5, { fill: K.ink }),
+      s.text('cu', r, x + 32 + s.measure('cU', b, 16.5), y, 16.5, { fill: K.ink }));
+  });
+  s.add(s.text('ct', 'Free. No login. No AI. Runs in your browser.', NX + 26, NY + 231, 13.5, { fill: K.ink2 }), `</g>`,
+    `<circle cx="${NX + NW / 2}" cy="${NY + 6}" r="10" fill="#000" opacity=".3"/><circle cx="${NX + NW / 2}" cy="${NY + 1}" r="10" fill="url(#pin)"/>`);
+
+  // ---- where to get it
+  const cta = 'yashx420.github.io/clonecount', CY = 550, cwid = s.measure('cU', cta, 16.5) + 64;
+  s.add(`<rect x="${NX}" y="${CY}" width="${n2(cwid)}" height="42" rx="21" fill="${K.sign}" stroke="${K.signInk}" stroke-width="2.5"/>`,
+    s.text('cU', cta, NX + 22, CY + 27, 16.5, { fill: K.signInk }),
+    s.text('T', '↗', NX + 28 + s.measure('cU', cta, 16.5), CY + 27, 16, { fill: K.signInk }),
+    s.text('cu', 'open source · built by yash', NX + cwid + 20, CY + 27, 15, { fill: K.onMatDim }));
+
+  s.add(spark(574, 124, 11, K.sign, 'tw', 0.3), spark(568, 470, 8, '#fff', 'tw', 1.4), spark(34, 392, 7, K.sign, 'tw', 2.1));
+  s.add(`</g>`, `<rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="27.5" fill="none" stroke="#fff" stroke-opacity=".12"/>`);
+  return s;
+}
+
 // ---------------------------------------------------------------- footer
 function footer() {
   const W = 1200, H = 230;
@@ -886,6 +1095,7 @@ write('hero.svg', hero());
 write('about.svg', about());
 write('stack.svg', stack());
 write('built.svg', header("things i've built (and mostly didn't break)", C.lime));
+write('clonecount-feature.svg', clonecountFeature());
 write('aurea-feature.svg', aureaFeature());
 write('wild.svg', header("sites i've released into the wild", C.pink));
 write('snake-title.svg', header('a snake is eating my contribution graph. as one does.', C.violet, C.ink));

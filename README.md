@@ -37,6 +37,14 @@
 </p>
 
 <p align="center">
+  <a href="https://yashx420.github.io/clonecount/"><img src="assets/clonecount-feature.svg" width="100%" alt="CloneCount: get your GitHub photocopied. A photocopy-shop bill for a made-up student: LearnSphere-LMS is a renamed StudyNotion, stamped true copy; todo-app has 4,16,903 copies and Library-Management-System 96,586, both duplicates; bus-bunching-blr matches nothing. Stamped 3 of 4 seen before, 5,17,408 copies in circulation. It runs a name check against 204 projects everyone builds, a file check that catches a renamed StudyNotion, and gives a fix list for every match. Free, no login, no AI, open source, built by yash." /></a>
+</p>
+
+<p align="center">
+  <b>CloneCount</b>: <a href="https://yashx420.github.io/clonecount/">get your bill</a> ↗ &nbsp;·&nbsp; <a href="https://github.com/yashx420/clonecount">source</a> ↗
+</p>
+
+<p align="center">
   <a href="https://aureagifts.com"><img src="assets/aurea-feature.svg" width="100%" alt="Auréa, gifted moments: gift the moment, not the mug. Stuff collects dust, moments collect stories. Still wrapped like a gift: ribbon, bow, the full drama. They pick the date, you still get all the credit. Spa, dining, adventure, gaming, from partners we trust. Built end to end by yash." /></a>
 </p>
 
@@ -55,6 +63,7 @@
 
 <p align="center">
   <a href="https://aureagifts.com"><b>Auréa</b></a> ↗ &nbsp;·&nbsp;
+  <a href="https://yashx420.github.io/clonecount/"><b>CloneCount</b></a> ↗ &nbsp;·&nbsp;
   <a href="https://aizen-eight.vercel.app">Aizen</a> ↗ &nbsp;·&nbsp;
   <a href="https://kevnit-digital.vercel.app">Kevnit</a> ↗ &nbsp;·&nbsp;
   <a href="https://scalestone.vercel.app">Scalestone</a> ↗ &nbsp;·&nbsp;
